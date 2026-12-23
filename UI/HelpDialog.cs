@@ -11,6 +11,8 @@ namespace KartRiderChallengerTool.UI
     /// </summary>
     public sealed class HelpDialog : Form
     {
+        public const string RepoUrl = "https://github.com/MEIIO1/KartRiderChallengerTool";
+
         public HelpDialog()
         {
             AutoScaleMode = AutoScaleMode.Font;
@@ -81,22 +83,40 @@ namespace KartRiderChallengerTool.UI
                 Dock = DockStyle.Bottom,
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                ColumnCount = 2,
+                ColumnCount = 3,
                 RowCount = 1,
                 BackColor = Color.FromArgb(245, 247, 251),
                 Padding = new Padding(12, 8, 12, 8)
             };
             foot.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             foot.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            foot.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+            var lnkRepo = new LinkLabel
+            {
+                Text = "GitHub 开源仓库：" + RepoUrl,
+                AutoSize = true,
+                Anchor = AnchorStyles.Left,
+                LinkColor = Color.FromArgb(26, 115, 232),
+                ActiveLinkColor = Color.FromArgb(14, 78, 168),
+                Margin = new Padding(0, 6, 10, 0)
+            };
+            lnkRepo.LinkArea = new LinkArea("GitHub 开源仓库：".Length, RepoUrl.Length);
+            lnkRepo.LinkClicked += (s, e) =>
+            {
+                try { Process.Start(new ProcessStartInfo(RepoUrl) { UseShellExecute = true }); }
+                catch (Exception ex) { MessageBox.Show("无法打开浏览器：" + ex.Message, "提示"); }
+            };
 
             string readmePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "README.md");
             var btnOpenReadme = new Button
             {
-                Text = "打开同目录 README.md",
+                Text = "打开 README.md",
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                Padding = new Padding(12, 5, 12, 5),
-                Anchor = AnchorStyles.Left,
+                Padding = new Padding(10, 5, 10, 5),
+                Margin = new Padding(0, 0, 8, 0),
+                Anchor = AnchorStyles.Right,
                 Visible = File.Exists(readmePath)
             };
             btnOpenReadme.Click += (s, e) =>
@@ -119,8 +139,9 @@ namespace KartRiderChallengerTool.UI
             };
             btnClose.FlatAppearance.BorderSize = 0;
 
-            foot.Controls.Add(btnOpenReadme, 0, 0);
-            foot.Controls.Add(btnClose, 1, 0);
+            foot.Controls.Add(lnkRepo, 0, 0);
+            foot.Controls.Add(btnOpenReadme, 1, 0);
+            foot.Controls.Add(btnClose, 2, 0);
 
             Controls.Add(contentWrap);
             Controls.Add(divider);

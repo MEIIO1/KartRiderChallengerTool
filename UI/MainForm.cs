@@ -244,6 +244,18 @@ namespace KartRiderChallengerTool.UI
                 Margin = new Padding(0, 0, 0, 4)
             };
 
+            var statusRow = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                ColumnCount = 2,
+                RowCount = 1,
+                Margin = new Padding(0)
+            };
+            statusRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            statusRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
             _lblStatus = new Label
             {
                 Dock = DockStyle.Fill,
@@ -253,9 +265,28 @@ namespace KartRiderChallengerTool.UI
                 Margin = new Padding(0)
             };
 
+            var lnkGithub = new LinkLabel
+            {
+                Text = "GitHub 开源仓库",
+                AutoSize = true,
+                Anchor = AnchorStyles.Right,
+                LinkColor = Color.FromArgb(26, 115, 232),
+                ActiveLinkColor = Color.FromArgb(14, 78, 168),
+                Margin = new Padding(12, 0, 0, 0)
+            };
+            _tip.SetToolTip(lnkGithub, HelpDialog.RepoUrl);
+            lnkGithub.LinkClicked += (s, e) =>
+            {
+                try { Process.Start(new ProcessStartInfo(HelpDialog.RepoUrl) { UseShellExecute = true }); }
+                catch (Exception ex) { MessageBox.Show("无法打开浏览器：" + ex.Message, "提示"); }
+            };
+
+            statusRow.Controls.Add(_lblStatus, 0, 0);
+            statusRow.Controls.Add(lnkGithub, 1, 0);
+
             bottomPanel.Controls.Add(bottomBtnRow, 0, 0);
             bottomPanel.Controls.Add(_progressBar, 0, 1);
-            bottomPanel.Controls.Add(_lblStatus, 0, 2);
+            bottomPanel.Controls.Add(statusRow, 0, 2);
 
             // ================= 3. 中央极简三步卡片布局 =================
             var mainLayout = new TableLayoutPanel
