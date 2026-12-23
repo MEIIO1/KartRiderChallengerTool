@@ -1,0 +1,33 @@
+# Build outputs
+bin/
+obj/
+dist/
+*.exe
+*.dll
+*.pdb
+*.rsp
+
+# Runtime & user local config
+settings.json
+
+# Game client / replay files (NEVER commit copyrighted game assets or personal replays)
+*.lpk
+*.ksv
+*.md5
+*.orig
+Data/
+Backup/
+Profile/
+ksvs/
+challenger_preset*.json
+challenger_preset*.zip
+
+# IDE / Editor
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.cache
+Thumbs.db
+.DS_Store
