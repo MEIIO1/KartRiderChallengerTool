@@ -267,13 +267,15 @@ namespace KartRiderChallengerTool.UI
 
             var lnkGithub = new LinkLabel
             {
-                Text = "GitHub 开源仓库",
+                Text = "追踪更新：GitHub 开源仓库",
                 AutoSize = true,
                 Anchor = AnchorStyles.Right,
+                ForeColor = Color.DimGray,
                 LinkColor = Color.FromArgb(26, 115, 232),
                 ActiveLinkColor = Color.FromArgb(14, 78, 168),
                 Margin = new Padding(12, 0, 0, 0)
             };
+            lnkGithub.LinkArea = new LinkArea("追踪更新：".Length, "GitHub 开源仓库".Length);
             _tip.SetToolTip(lnkGithub, HelpDialog.RepoUrl);
             lnkGithub.LinkClicked += (s, e) =>
             {
