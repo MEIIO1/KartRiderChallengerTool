@@ -43,7 +43,7 @@ namespace ChallengerProgressMod
         private readonly object _fileLock = new object();
 
         public string Name => "ChallengerProgressMod";
-        public string Version => "1.2.0";
+        public string Version => "1.2.2";
         public string Description => "挑战者模式逐关解锁与进度持久化插件（配合 KartRiderChallengerTool）";
         public int Priority => 100;
 
@@ -56,7 +56,7 @@ namespace ChallengerProgressMod
 
         public void OnInitialize()
         {
-            WriteLog("Mod v1.2.0 initialized. BaseDir=" + AppDomain.CurrentDomain.BaseDirectory);
+            WriteLog("Mod v1.2.2 initialized. BaseDir=" + AppDomain.CurrentDomain.BaseDirectory);
         }
 
         public void OnUninitialize()
@@ -113,15 +113,17 @@ namespace ChallengerProgressMod
         private void HandleStartChallenger(SessionGroup session, string nick, PacketContext context)
         {
             InPacket p = context.Packet;
-            int stageId = p.ReadInt();
-            int subIndex = p.ReadInt();
+            short stageId = p.Available >= 2 ? p.ReadShort() : (short)0;
+            short stageContext = p.Available >= 2 ? p.ReadShort() : (short)0;
+            int subIndex = p.Available >= 4 ? p.ReadInt() : 0;
             short kart = p.Available >= 2 ? p.ReadShort() : (short)0;
 
-            WriteLog($"[Start] nick={nick} stageId={stageId} subIndex={subIndex} kart={kart}");
+            WriteLog($"[Start] nick={nick} stageId={stageId} ctx={stageContext} subIndex={subIndex} kart={kart}");
 
             using (var outPacket = new OutPacket("PrStartChallenger"))
             {
-                outPacket.WriteInt(stageId);
+                outPacket.WriteShort(stageId);
+                outPacket.WriteShort(stageContext);
                 outPacket.WriteInt(subIndex);
                 outPacket.WriteByte(0);
                 outPacket.WriteByte(1);
@@ -131,22 +133,25 @@ namespace ChallengerProgressMod
 
         private void HandleCompleteChallenger(SessionGroup session, string nick, PacketContext context)
         {
-            // 已实测校准的 PqCompleteChallenger 协议结构：
-            // int stageId (1..40) | int subIndex (0=对决,1=追击,2=逃脱) | byte stageType (0=普通,1=活动) | byte isClear (1=通关,0=失败)
+            // 已从 2026 国服客户端 PqCompleteChallenger::Serialize (0x0221D2A0) 校准的精确协议结构：
+            // [0..1] short stageId (1..40) | [2..3] short stageContext (0) | [4] byte stageType (0=普通,1=活动)
+            // [5..8] int subIndex (0=对决,1=追击,2=逃脱) | [9] byte modeType (1=Shadow对决,2=Tracing追击,3=Escape逃脱)
+            // 注：客户端仅在挑战者胜利通关时发送 PqCompleteChallenger（失败/中退不发送此包）
             InPacket p = context.Packet;
-            int stageId = p.Available >= 4 ? p.ReadInt() : 0;
-            int subIndex = p.Available >= 4 ? p.ReadInt() : 0;
+            short stageId = p.Available >= 2 ? p.ReadShort() : (short)0;
+            short stageContext = p.Available >= 2 ? p.ReadShort() : (short)0;
             byte stageType = p.Available >= 1 ? p.ReadByte() : (byte)0;
-            byte isClear = p.Available >= 1 ? p.ReadByte() : (byte)0;
+            int subIndex = p.Available >= 4 ? p.ReadInt() : 0;
+            byte modeType = p.Available >= 1 ? p.ReadByte() : (byte)0;
 
-            WriteLog($"[Complete] nick={nick} stageId={stageId} subIndex={subIndex} stageType={stageType} isClear={isClear}");
+            WriteLog($"[Complete] nick={nick} stageId={stageId} ctx={stageContext} stageType={stageType} subIndex={subIndex} modeType={modeType}");
 
             ProgressData prog = LoadProgress(nick);
 
-            if (stageType == 0 && isClear == 1 && stageId >= 1 && stageId <= MaxStages)
+            if (stageType == 0 && stageId >= 1 && stageId <= MaxStages && subIndex >= 0 && subIndex <= 2)
             {
                 int idx = stageId - 1;
-                int bit = (subIndex >= 0 && subIndex <= 2) ? (1 << subIndex) : 1;
+                int bit = 1 << subIndex; // bit0=对决(1), bit1=追击(2), bit2=逃脱(4)
                 prog.SubClearMasks[idx] = (prog.SubClearMasks[idx] | bit) & 0x07;
 
                 bool stageCompleted = string.Equals(prog.UnlockRule, "AllThree", StringComparison.OrdinalIgnoreCase)
@@ -165,15 +170,15 @@ namespace ChallengerProgressMod
             using (var outPacket = new OutPacket("PrCompleteChallenger"))
             {
                 // 已从 2026 国服客户端 PrCompleteChallenger 协议反汇编校准的精确结构：
-                // +0x18: short stageId | +0x1A: short subIndex | +0x1C: byte stageType
-                // +0x20: int endType   | +0x24: int rewardRP   | +0x28: int rewardLucci
+                // +0x18: short stageId | +0x1A: short stageContext | +0x1C: byte stageType
+                // +0x20: int subIndex  | +0x24: int rewardRP       | +0x28: int rewardLucci
                 // +0x30: CAtlStringW clearedStages (int len + len * UTF-16 char '0'..'7')
-                // +0x38: int eventMask | +0x40: vector<short>  | +0x58: vector<int>
+                // +0x38: int eventMask | +0x40: vector<short>      | +0x58: vector<int>
                 // +0x70: int unknown   | +0x74: byte status (必须为 7 或 8，否则客户端跳过结算与刷新直接退回选关页！)
-                outPacket.WriteShort((short)stageId);
-                outPacket.WriteShort((short)subIndex);
+                outPacket.WriteShort(stageId);
+                outPacket.WriteShort(stageContext);
                 outPacket.WriteByte(stageType);
-                outPacket.WriteInt(isClear);
+                outPacket.WriteInt(subIndex);
                 outPacket.WriteInt(0);
                 outPacket.WriteInt(0);
                 WriteClearedArray(outPacket, prog);
@@ -181,7 +186,7 @@ namespace ChallengerProgressMod
                 outPacket.WriteInt(0);
                 outPacket.WriteInt(0);
                 outPacket.WriteInt(0);
-                outPacket.WriteByte(isClear == 1 ? (byte)7 : (byte)8);
+                outPacket.WriteByte(7);
                 session.Client.Send(outPacket);
             }
         }
